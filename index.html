@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Não Acorda o Bebê</title>
+<style>
+  :root {
+    --noite: #131a33; --painel: #1c2547ee; --linha: #3a4778; --texto: #fff4dc; --apagado: #aab4dc;
+    --ajuda: #5fe0a8; --atrapalha: #ff7a5c; --ouro: #ffd05c;
+    font-family: "Trebuchet MS", "Segoe UI", sans-serif; color: var(--texto);
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; overflow: hidden; background: var(--noite); }
+  canvas#cena { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  [hidden] { display: none !important; }
+  .painel { background: var(--painel); border: 2px solid var(--linha); border-radius: 14px; }
+
+  /* Babá eletrônica: noite, barulho e tempo */
+  #monitor { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); width: min(560px, calc(100vw - 24px));
+    padding: 10px 16px 12px; border-radius: 20px; }
+  #monitor .linha { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  #noite { font-weight: 700; font-size: 20px; }
+  #cara { font-size: 34px; line-height: 1; }
+  #tempo { font: 700 28px/1 Consolas, monospace; font-variant-numeric: tabular-nums; }
+  #tempo.pouco { color: var(--atrapalha); }
+  #leds { display: grid; grid-template-columns: repeat(20, 1fr); gap: 4px; height: 26px; }
+  #leds i { border-radius: 5px; background: #0c1126; }
+  #leds i.on { background: var(--c); box-shadow: 0 0 10px var(--c); }
+  #monitor.perigo { border-color: var(--atrapalha); animation: tremer .12s infinite; }
+  @keyframes tremer { 0% { margin-left: -3px } 50% { margin-left: 3px } }
+
+  #tarefas { position: fixed; top: 14px; left: 14px; padding: 12px 14px; width: 226px; }
+  #tarefas h2 { font-size: 16px; margin-bottom: 8px; color: var(--ouro); }
+  #tarefas ul { list-style: none; padding: 0; font-size: 15px; line-height: 1.7; }
+  #tarefas li::before { content: "○ "; color: var(--ouro); }
+  #tarefas li.feita { color: var(--apagado); text-decoration: line-through; }
+  #tarefas li.feita::before { content: "✓ "; color: var(--ajuda); }
+
+  #presentes { position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%); padding: 8px; width: min(1120px, calc(100vw - 20px));
+    display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+  #presentes button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 5px 8px;
+    text-align: left; font: inherit; font-size: 14px; color: inherit; background: #0f1530; cursor: pointer;
+    border: 2px solid var(--linha); border-left: 6px solid var(--lado, var(--linha)); border-radius: 10px; }
+  #presentes button:hover { background: #26315c; }
+  button:focus-visible { outline: 3px solid var(--ouro); outline-offset: 2px; }
+  #presentes .icone { font-size: 24px; }
+  #presentes small { display: block; color: var(--apagado); font-size: 12px; line-height: 1.15; }
+  #presentes .auto { justify-content: center; text-align: center; }
+  #presentes .auto.ligado { background: #225a48; }
+
+  #avisos { position: fixed; top: 132px; left: 50%; transform: translateX(-50%); display: grid; gap: 6px; justify-items: center;
+    width: min(620px, 94vw); pointer-events: none; }
+  #avisos div { padding: 6px 16px; border-radius: 99px; font-size: 20px; font-weight: 700; color: #131a33;
+    background: var(--lado); animation: entrar .25s ease-out; text-align: center; overflow-wrap: anywhere; }
+  @keyframes entrar { from { transform: scale(.6); opacity: 0 } }
+
+  #alarme { position: fixed; top: 44%; left: 50%; transform: translateX(-50%); text-align: center; pointer-events: none;
+    width: min(700px, 94vw); text-shadow: 0 3px 0 #000a, 0 0 24px #000; }
+  #alarme b { display: block; font-size: clamp(30px, 6vw, 58px); line-height: 1.05; color: var(--atrapalha); }
+  #alarme span { font-size: clamp(20px, 3vw, 30px); font-weight: 700; }
+
+  #acao { position: fixed; transform: translate(-50%, -100%); padding: 6px 12px; font-size: 16px; font-weight: 700;
+    white-space: nowrap; pointer-events: none; }
+  #acao kbd { font: inherit; background: var(--ouro); color: #131a33; padding: 0 8px; border-radius: 6px; margin-right: 6px; }
+  #acao .trilho { height: 8px; margin-top: 6px; background: #0c1126; border-radius: 9px; overflow: hidden; }
+  #acao .trilho i { display: block; height: 100%; width: 0; background: var(--ajuda); }
+
+  #rodape { position: fixed; bottom: 92px; left: 50%; transform: translateX(-50%); padding: 6px 16px; font-size: 15px;
+    color: var(--apagado); white-space: nowrap; }
+  #rodape b { color: var(--texto); }
+
+  #tela { position: fixed; inset: 0; display: grid; place-items: center; background: #0b1024b8; padding: 16px; overflow: auto; }
+  #tela section { max-width: 560px; width: 100%; padding: 28px 32px; text-align: center; border-radius: 22px; }
+  #tela h1 { font-size: clamp(32px, 7vw, 50px); line-height: 1.05; margin-bottom: 12px; color: var(--ouro); text-wrap: balance; }
+  #tela p { font-size: 18px; line-height: 1.5; margin-bottom: 12px; overflow-wrap: anywhere; }
+  #tela .ranking { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 16px 0; }
+  #tela .ranking div { padding: 10px; border-radius: 12px; background: #0f1530; border-top: 5px solid var(--lado); overflow-wrap: anywhere; }
+  #tela .ranking small { display: block; color: var(--apagado); font-size: 14px; }
+  #tela .ranking strong { font-size: 19px; }
+  #jogar { margin-top: 8px; padding: 12px 30px; font: inherit; font-size: 22px; font-weight: 700; cursor: pointer;
+    color: #131a33; background: var(--ouro); border: 0; border-radius: 99px; }
+
+  /* Tela em pé ou estreita: a live de celular */
+  @media (max-aspect-ratio: 11/10) {
+    #tarefas { top: 122px; width: auto; max-width: 46vw; padding: 8px 12px; }
+    #tarefas ul { font-size: 14px; line-height: 1.5; }
+    #presentes { grid-template-columns: repeat(5, 1fr); }
+    #presentes button { flex-direction: column; gap: 2px; padding: 6px 2px; text-align: center; font-size: 13px;
+      border-left-width: 2px; border-top: 5px solid var(--lado, var(--linha)); }
+    #presentes small { display: none; }
+    #presentes .auto { grid-column: 1 / -1; padding: 6px; }
+    #avisos { top: auto; bottom: 230px; }
+    #rodape { bottom: 150px; font-size: 12px; padding: 4px 10px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+</head>
+<body>
+<canvas id="cena"></canvas>
+
+<div id="hud" hidden>
+  <div id="monitor" class="painel">
+    <div class="linha"><span id="noite">Noite 1</span><span id="cara">😴</span><span id="tempo">5:00</span></div>
+    <div id="leds" role="meter" aria-label="Barulho" aria-valuemin="0" aria-valuemax="100"></div>
+  </div>
+  <div id="tarefas" class="painel"><h2>Antes de dormir</h2><ul></ul></div>
+  <div id="presentes" class="painel"></div>
+  <div id="rodape" class="painel"><b>WASD</b> andar · <b>Shift</b> correr · segure <b>E</b> para agir · <b>M</b> som · <b>H</b> esconder presentes</div>
+  <div id="acao" class="painel" hidden><span></span><div class="trilho"><i></i></div></div>
+</div>
+<div id="avisos" aria-live="polite"></div>
+<div id="alarme" hidden><b>O bebê está acordando!</b><span></span></div>
+
+<div id="tela"><section class="painel"><h1></h1><div id="corpo"></div><button id="jogar"></button></section></div>
+<script src="jogo.js"></script>
+</body>
+</html>

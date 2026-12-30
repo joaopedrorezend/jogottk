@@ -1,0 +1,16 @@
+{
+  "name": "nao-acorda-o-bebe",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "montar": "esbuild src/main.js --bundle --minify --format=iife --outfile=jogo.js",
+    "testar": "node --test testes/regras.test.js",
+    "testar-navegador": "node testes/navegador.js"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.66.1",
+    "three": "^0.188.0"
+  }
+}
