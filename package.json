@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "montar": "esbuild src/main.js --bundle --minify --format=iife --outfile=jogo.js",
+    "montar": "esbuild src/main.js --bundle --minify --format=iife --loader:.ogg=binary --loader:.wav=binary --outfile=jogo.js",
     "testar": "node --test testes/regras.test.js",
     "testar-navegador": "node testes/navegador.js"
   },

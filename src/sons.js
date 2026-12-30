@@ -1,6 +1,42 @@
-// Todos os sons são gerados na hora: nenhum arquivo, nenhuma licença.
-let ctx = null, saida = null, ruidoBase = null;
+// Gravações reais, todas CC0 (ver sons/LICENCAS.md), embutidas no jogo.js.
+import brinquedo1 from './sons/brinquedo1.wav';
+import brinquedo2 from './sons/brinquedo2.wav';
+import cair from './sons/cair.ogg';
+import choro from './sons/choro.wav';
+import chupeta from './sons/chupeta.ogg';
+import despertador from './sons/despertador.ogg';
+import ferramenta1 from './sons/ferramenta1.ogg';
+import ferramenta2 from './sons/ferramenta2.ogg';
+import janela1 from './sons/janela1.ogg';
+import janela2 from './sons/janela2.ogg';
+import latido from './sons/latido.wav';
+import louca1 from './sons/louca1.ogg';
+import louca2 from './sons/louca2.ogg';
+import louca3 from './sons/louca3.ogg';
+import louca4 from './sons/louca4.ogg';
+import nada from './sons/nada.ogg';
+import ninar from './sons/ninar.wav';
+import panela from './sons/panela.ogg';
+import pano1 from './sons/pano1.ogg';
+import pano2 from './sons/pano2.ogg';
+import pano3 from './sons/pano3.ogg';
+import passo0 from './sons/passo0.ogg';
+import passo1 from './sons/passo1.ogg';
+import passo2 from './sons/passo2.ogg';
+import passo3 from './sons/passo3.ogg';
+import passo4 from './sons/passo4.ogg';
+import porta1 from './sons/porta1.ogg';
+import porta2 from './sons/porta2.ogg';
+import resmungo from './sons/resmungo.wav';
+import tarefa from './sons/tarefa.ogg';
+import tremor from './sons/tremor.wav';
+import vitoria from './sons/vitoria.ogg';
+
+const ARQUIVOS = { brinquedo1, brinquedo2, cair, choro, chupeta, despertador, ferramenta1, ferramenta2, janela1, janela2, latido, louca1, louca2, louca3, louca4, nada, ninar, panela, pano1, pano2, pano3, passo0, passo1, passo2, passo3, passo4, porta1, porta2, resmungo, tarefa, tremor, vitoria };
+const audios = {}; // nome -> { buffer, ganho }
+let ctx = null, saida = null, musica = null;
 let mudo = false;
+const VOLUME = 0.7;
 
 export function ligarSom() {
   if (!ctx) {
@@ -8,96 +44,80 @@ export function ligarSom() {
     if (!Classe) return;
     ctx = new Classe();
     saida = ctx.createGain();
-    saida.gain.value = mudo ? 0 : 0.5;
-    const limite = ctx.createDynamicsCompressor();
-    saida.connect(limite).connect(ctx.destination);
-    ruidoBase = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
-    const d = ruidoBase.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    saida.gain.value = mudo ? 0 : VOLUME;
+    saida.connect(ctx.createDynamicsCompressor()).connect(ctx.destination);
+    for (const [nome, bytes] of Object.entries(ARQUIVOS)) {
+      ctx.decodeAudioData(bytes.slice().buffer).then((buffer) => {
+        // Iguala os volumes: cada gravação veio de um lugar.
+        let pico = 0.01;
+        for (const v of buffer.getChannelData(0)) pico = Math.max(pico, Math.abs(v));
+        audios[nome] = { buffer, ganho: 0.9 / pico };
+      }, (e) => console.error('som não abriu:', nome, e));
+    }
   }
   ctx.resume?.().catch(() => {});
 }
 export function alternarMudo() {
   mudo = !mudo;
-  if (saida) saida.gain.value = mudo ? 0 : 0.5;
+  if (saida) saida.gain.value = mudo ? 0 : VOLUME;
   return mudo;
 }
+export const sonsProntos = () => `${Object.keys(audios).length}/${Object.keys(ARQUIVOS).length}`;
 
-function envelope(volume, inicio, duracao) {
-  const g = ctx.createGain();
-  g.gain.setValueAtTime(0.0001, inicio);
-  g.gain.exponentialRampToValueAtTime(volume, inicio + Math.min(0.02, duracao / 4));
-  g.gain.exponentialRampToValueAtTime(0.0001, inicio + duracao);
-  g.connect(saida);
-  return g;
+// nomes: um som ou vários, para sortear. variar muda um pouco o tom, para não
+// repetir sempre igual.
+function tocar(nomes, volume, { atraso = 0, duracao, variar = 0, abafar = 0 } = {}) {
+  const nome = [].concat(nomes)[Math.floor(Math.random() * [].concat(nomes).length)];
+  const a = audios[nome];
+  if (!a) return null;
+  const f = ctx.createBufferSource(), g = ctx.createGain(), t = ctx.currentTime + atraso;
+  f.buffer = a.buffer;
+  f.playbackRate.value = 1 + (Math.random() * 2 - 1) * variar;
+  g.gain.value = volume * a.ganho;
+  let ultimo = f;
+  if (abafar) {
+    const filtro = ctx.createBiquadFilter();
+    filtro.type = 'lowpass';
+    filtro.frequency.value = abafar;
+    ultimo = f.connect(filtro);
+  }
+  ultimo.connect(g).connect(saida);
+  if (duracao) f.start(t, 0, duracao); else f.start(t);
+  return { f, g };
 }
-function tom({ de, ate = de, duracao, volume = 0.3, tipo = 'sine', atraso = 0 }) {
-  if (!ctx) return;
-  const t = ctx.currentTime + atraso, o = ctx.createOscillator();
-  o.type = tipo;
-  o.frequency.setValueAtTime(de, t);
-  o.frequency.exponentialRampToValueAtTime(ate, t + duracao);
-  o.connect(envelope(volume, t, duracao));
-  o.start(t);
-  o.stop(t + duracao);
-}
-function ruido({ freq, duracao, volume = 0.3, tipo = 'bandpass', q = 1, atraso = 0 }) {
-  if (!ctx) return;
-  const t = ctx.currentTime + atraso, s = ctx.createBufferSource(), f = ctx.createBiquadFilter();
-  s.buffer = ruidoBase;
-  s.loop = true;
-  f.type = tipo;
-  f.frequency.value = freq;
-  f.Q.value = q;
-  s.connect(f).connect(envelope(volume, t, duracao));
-  s.start(t, Math.random() * 0.5);
-  s.stop(t + duracao);
+export function pararMusica() {
+  if (!musica) return;
+  musica.g.gain.setTargetAtTime(0, ctx.currentTime, 0.15);
+  musica.f.stop(ctx.currentTime + 0.8);
+  musica = null;
 }
 
-const nota = (n) => 440 * 2 ** ((n - 69) / 12);
-// Canção de ninar de Brahms (domínio público): [nota, tempo, duração]
-const NINAR = [[64, 0, 1], [64, 1, 1], [67, 2, 3], [64, 5, 1], [64, 6, 1], [67, 7, 3],
-  [64, 10, 1], [67, 11, 1], [72, 12, 2], [71, 14, 2], [69, 16, 2], [69, 18, 1], [67, 19, 3]];
+// De quanto em quanto tempo cada som se repete durante uma tarefa (segundos).
+export const RITMO = { louca: 0.55, revirar: 0.5, ranger: 0.75, ferramenta: 0.6 };
 
+const PASSOS = ['passo0', 'passo1', 'passo2', 'passo3', 'passo4'];
 export const som = {
-  passo: (correndo) => ruido({ freq: correndo ? 210 : 130, duracao: correndo ? 0.1 : 0.06, volume: correndo ? 0.5 : 0.1, tipo: 'lowpass' }),
-  brinquedo() {
-    tom({ de: 900, ate: 1700, duracao: 0.12, volume: 0.35, tipo: 'square' });
-    tom({ de: 1500, ate: 700, duracao: 0.16, volume: 0.3, tipo: 'square', atraso: 0.13 });
-  },
-  porta: () => tom({ de: 190, ate: 420, duracao: 0.5, volume: 0.13, tipo: 'sawtooth' }),
-  louca: () => {
-    tom({ de: 1900 + Math.random() * 1400, duracao: 0.18, volume: 0.1, tipo: 'triangle' });
-    ruido({ freq: 2600, duracao: 0.25, volume: 0.07 });
-  },
-  revirar: () => ruido({ freq: 700 + Math.random() * 600, duracao: 0.16, volume: 0.2 }),
-  ranger: () => tom({ de: 260 + Math.random() * 120, ate: 520, duracao: 0.22, volume: 0.09, tipo: 'sawtooth' }),
-  cair: () => {
-    ruido({ freq: 1500, duracao: 0.14, volume: 0.4 });
-    tom({ de: 700, ate: 320, duracao: 0.2, volume: 0.2, tipo: 'triangle' });
-  },
-  latido() {
-    for (const a of [0, 0.2]) {
-      tom({ de: 520, ate: 170, duracao: 0.13, volume: 0.5, tipo: 'sawtooth', atraso: a });
-      ruido({ freq: 900, duracao: 0.1, volume: 0.35, atraso: a });
-    }
-  },
+  passo: (correndo) => tocar(PASSOS, correndo ? 0.5 : 0.12, { variar: 0.08, abafar: correndo ? 0 : 900 }),
+  brinquedo: () => tocar(['brinquedo1', 'brinquedo2'], 0.6, { variar: 0.1 }),
+  porta: () => tocar(['porta1', 'porta2'], 0.45, { variar: 0.08 }),
+  louca: () => tocar(['louca1', 'louca2', 'louca3', 'louca4'], 0.4, { variar: 0.06 }),
+  revirar: () => tocar(['pano1', 'pano2', 'pano3'], 0.4, { variar: 0.08 }),
+  ranger: () => tocar(['janela1', 'janela2'], 0.4, { variar: 0.08 }),
+  ferramenta: () => tocar(['ferramenta1', 'ferramenta2'], 0.4, { variar: 0.06 }),
+  cair: () => tocar('cair', 0.5, { variar: 0.08 }),
+  latido: () => tocar('latido', 0.8, { duracao: 0.98, variar: 0.04 }), // dois latidos
+  soltar: () => tocar('latido', 0.8),                                  // quatro
   tremor() {
-    ruido({ freq: 110, duracao: 2.2, volume: 1, tipo: 'lowpass' });
-    for (let i = 0; i < 9; i++) tom({ de: 1200 + Math.random() * 2000, duracao: 0.25, volume: 0.12, tipo: 'triangle', atraso: 0.15 + i * 0.17 });
+    tocar('tremor', 1);
+    tocar('panela', 0.6, { atraso: 0.35 });
+    for (let i = 0; i < 3; i++) tocar(['louca1', 'louca2', 'louca3'], 0.35, { atraso: 0.2 + i * 0.5, variar: 0.1 });
   },
-  chupeta: () => [0, 0.12, 0.24].forEach((a, i) => tom({ de: nota(76 + i * 4), duracao: 0.2, volume: 0.2, atraso: a })),
-  ninar: () => NINAR.forEach(([n, t, d]) => {
-    tom({ de: nota(n + 12), duracao: d * 0.42 + 0.35, volume: 0.17, atraso: t * 0.42 });
-  }),
-  choro() {
-    for (let i = 0; i < 4; i++) {
-      tom({ de: 480, ate: 760, duracao: 0.3, volume: 0.3, tipo: 'sawtooth', atraso: i * 0.75 });
-      tom({ de: 760, ate: 400, duracao: 0.4, volume: 0.3, tipo: 'sawtooth', atraso: i * 0.75 + 0.28 });
-    }
-  },
-  alerta: () => [0, 0.16].forEach((a) => tom({ de: 880, duracao: 0.12, volume: 0.25, tipo: 'square', atraso: a })),
-  tarefa: () => [72, 76, 79, 84].forEach((n, i) => tom({ de: nota(n), duracao: 0.24, volume: 0.17, tipo: 'triangle', atraso: i * 0.08 })),
-  vitoria: () => [60, 64, 67, 72, 67, 72, 76].forEach((n, i) => tom({ de: nota(n), duracao: 0.35, volume: 0.2, tipo: 'triangle', atraso: i * 0.13 })),
-  naoAchou: () => tom({ de: 300, ate: 180, duracao: 0.3, volume: 0.2, tipo: 'triangle' }),
+  chupeta: () => tocar('chupeta', 0.35),
+  ninar() { pararMusica(); musica = tocar('ninar', 0.5); },
+  choro: () => tocar('choro', 0.85),
+  alerta: () => tocar('resmungo', 0.75),
+  tarefa: () => tocar('tarefa', 0.35),
+  vitoria: () => tocar('vitoria', 0.5),
+  naoAchou: () => tocar('nada', 0.4),
+  amanheceu: () => [0, 0.5, 1].forEach((atraso) => tocar('despertador', 0.4, { atraso })),
 };

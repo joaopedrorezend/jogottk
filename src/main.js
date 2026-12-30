@@ -3,7 +3,7 @@ import { AJUSTES as A, PRESENTES } from './dados.js';
 import { Noite } from './regras.js';
 import { criarCasa, resolverColisao, livre, comodoEm } from './casa.js';
 import { criarJogador, criarBebe, criarCachorro, criarBrinquedo } from './bonecos.js';
-import { som, ligarSom, alternarMudo } from './sons.js';
+import { som, ligarSom, alternarMudo, pararMusica, sonsProntos, RITMO } from './sons.js';
 import * as tela from './tela.js';
 
 const canvas = document.querySelector('#cena');
@@ -100,7 +100,7 @@ function aoEvento(tipo, d) {
     tela.avisar(`${d.dados.icone} ${d.usuario} ${d.dados.aviso}`, d.dados.lado);
     if (d.dados.id === 'rosa') { som.cair(); novoBrinquedo(jogador.grupo.position); }
     if (d.dados.id === 'coracao') som.chupeta();
-    if (d.dados.id === 'rosquinha') { som.latido(); cachorro.latir(); }
+    if (d.dados.id === 'rosquinha') { som.soltar(); cachorro.latir(); }
     if (d.dados.id === 'bone') som.ninar();
     if (d.dados.id === 'galaxia') {
       som.tremor();
@@ -122,7 +122,8 @@ function aoEvento(tipo, d) {
     if (d.tarefa.id === 'roupa') p.roupas.forEach((x) => { x.visible = true; });
     if (d.tarefa.id === 'torneira') p.gota.visible = false;
   } else if (tipo === 'fim') {
-    d.estado === 'ganhou' ? som.vitoria() : d.motivo === 'bebe' ? som.choro() : som.naoAchou();
+    pararMusica();
+    d.estado === 'ganhou' ? som.vitoria() : d.motivo === 'bebe' ? som.choro() : som.amanheceu();
     if (d.estado === 'ganhou' && n.noite > recorde) {
       recorde = n.noite;
       try { localStorage.setItem('recorde', recorde); } catch { /* idem */ }
@@ -301,7 +302,7 @@ function simular(dt, t) {
     if (agindo) {
       const giro = Math.atan2(alvo.local.x - p.x, alvo.local.z - p.z - 0.6) - jogador.grupo.rotation.y;
       jogador.grupo.rotation.y += Math.atan2(Math.sin(giro), Math.cos(giro)) * Math.min(1, dt * 8);
-      if (t - ultimoSom > 0.24) { ultimoSom = t; som[alvo.tarefa.som](); }
+      if (t - ultimoSom > RITMO[alvo.tarefa.som]) { ultimoSom = t; som[alvo.tarefa.som](); }
     }
     const intervalo = movimento === 'correndo' ? 0.21 : 0.48;
     if (movimento !== 'parado' && t - ultimoPasso > intervalo) { ultimoPasso = t; som.passo(movimento === 'correndo'); }
@@ -371,7 +372,7 @@ window.jogo = {
   estado: () => ({
     fase: n?.estado ?? 'inicio', noite: n?.noite, tempo: n?.tempo, barulho: n?.barulho, feitas: n?.feitas,
     motivo: n?.motivo, x: jogador.grupo.position.x, z: jogador.grupo.position.z,
-    brinquedos: brinquedos.length, nitidez,
+    brinquedos: brinquedos.length, nitidez, sons: sonsProntos(),
     cachorro: { x: cachorro.grupo.position.x, y: cachorro.grupo.position.y, z: cachorro.grupo.position.z, giro: cachorro.grupo.rotation.y },
     chamadas: renderer.info.render.calls, triangulos: renderer.info.render.triangles,
     locais: n ? n.locaisAtivos().map(({ tarefa, local }) => ({ id: tarefa.id, x: local.x, z: local.z })) : [],

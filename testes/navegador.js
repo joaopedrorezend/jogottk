@@ -108,6 +108,9 @@ await foto('1-inicio');
 await pag.click('#jogar');
 await pag.waitForTimeout(1500);
 await foto('2-jogo');
+const { sons } = await estado();
+console.log('sons carregados:', sons);
+if (sons.split('/')[0] !== sons.split('/')[1]) process.exitCode = 1;
 const fps = await pag.evaluate(() => new Promise((ok) => {
   let q = 0; const t0 = performance.now();
   (function f() { q++; performance.now() - t0 > 2000 ? ok(Math.round(q / 2)) : requestAnimationFrame(f); })();

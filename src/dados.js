@@ -41,7 +41,7 @@ export const TAREFAS = [
     ] },
   { id: 'roupa', nome: 'Pendurar a roupa', modo: 'unico', duracao: 8, barulho: 5, som: 'revirar',
     locais: [{ x: 6.3, z: 4.4, acao: 'Pendurar a roupa' }] },
-  { id: 'torneira', nome: 'Consertar a torneira', modo: 'unico', duracao: 5, barulho: 7, som: 'louca',
+  { id: 'torneira', nome: 'Consertar a torneira', modo: 'unico', duracao: 5, barulho: 7, som: 'ferramenta',
     locais: [{ x: 0, z: -4.8, acao: 'Consertar a torneira' }] },
 ];
 
