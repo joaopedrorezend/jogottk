@@ -1,6 +1,7 @@
 // A casa em 3D, aberta por cima. Medidas em metros; x cresce para a direita,
 // z cresce na direção da câmera.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const cache = new Map();
 export function cor(hex, brilho = 0) {
@@ -264,6 +265,8 @@ export function criarCasa(cena) {
   const cesto = cilindro(casa, [0.32, 0.26, 0.4], [5.4, 0.2, 5.4], cor(0xf2b75a));
   solido(5.4, 5.4, 0.6, 0.6);
 
+  juntarParadas(casa, [folhaJanela, ...cortinas, gota, ...pratos, panela, lixo, ...roupas, ...portas.map((p) => p.eixo3d)]);
+
   // Luzes
   const ambiente = new THREE.HemisphereLight(0x9db8ff, 0x4a3b52, 1.25);
   const lua = new THREE.DirectionalLight(0xa9c4ff, 1.5);
@@ -286,6 +289,31 @@ export function criarCasa(cena) {
     pecas: { berco, folhaJanela, cortinas, gota, pratos, panela, lixo, roupas, cama, cesto },
     luzes: { ambiente, lua, luzAbajur, luzTv, luzCozinha },
   };
+}
+
+// Junta tudo o que nunca se mexe em poucas peças, uma por material: a placa de
+// vídeo desenha dezenas de vezes menos objetos.
+function juntarParadas(casa, moveis) {
+  casa.updateMatrixWorld(true);
+  const grupos = new Map(), paradas = [];
+  (function visitar(o) {
+    if (moveis.includes(o)) return;
+    if (o.isMesh) {
+      const chave = o.material.uuid + o.castShadow;
+      if (!grupos.has(chave)) grupos.set(chave, { material: o.material, sombra: o.castShadow, geometrias: [] });
+      grupos.get(chave).geometrias.push(o.geometry.clone().applyMatrix4(o.matrixWorld));
+      paradas.push(o);
+    }
+    o.children.forEach(visitar);
+  })(casa);
+  for (const o of paradas) { o.removeFromParent(); o.geometry.dispose(); }
+  for (const { material, sombra, geometrias } of grupos.values()) {
+    const m = new THREE.Mesh(mergeGeometries(geometrias), material);
+    m.castShadow = sombra;
+    m.receiveShadow = true;
+    casa.add(m);
+    geometrias.forEach((g) => g.dispose());
+  }
 }
 
 // Empurra um círculo para fora dos móveis e paredes.

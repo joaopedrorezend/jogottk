@@ -159,34 +159,50 @@ export function criarCachorro(cena) {
   const rabo = membro(g, 0, 0.5, 0.045, 0.24, escuro);
   rabo.position.z = -0.38;
   rabo.rotation.x = 2.3;
-  const CAMA = new THREE.Vector3(1.5, 0, 5.1);
-  g.position.copy(CAMA);
-  const destino = new THREE.Vector3();
-  let latindo = 0;
+  const CAMA = { x: 1.5, z: 5.1 };
+  const pos = { ...CAMA }; // posição no chão; a altura é só enfeite e fica fora da conta
+  let destino = null, latindo = 0, fase = 0, deitado = 1;
+  g.position.set(pos.x, 0, pos.z);
   return {
     grupo: g,
     latir() { latindo = 0.35; },
-    animar(dt, t, solto) {
+    animar(dt, t, solto, jogador) {
       latindo = Math.max(0, latindo - dt);
       // Corre só pela sala, para não atravessar parede.
-      if (solto) {
-        if (g.position.distanceTo(destino) < 0.3 || destino.lengthSq() === 0) {
-          destino.set(-2.6 + Math.random() * 5, 0, 1 + Math.random() * 3.2);
-        }
-      } else destino.copy(CAMA);
-      const d = destino.clone().sub(g.position);
-      const dist = d.length(), andando = dist > 0.08;
-      if (andando) {
-        d.normalize();
-        g.position.addScaledVector(d, Math.min(dist, dt * (solto ? 4.6 : 2)));
-        const giro = Math.atan2(d.x, d.z) - g.rotation.y;
-        g.rotation.y += Math.atan2(Math.sin(giro), Math.cos(giro)) * Math.min(1, dt * 12);
+      if (!solto) destino = CAMA;
+      else if (!destino || destino === CAMA || Math.hypot(destino.x - pos.x, destino.z - pos.z) < 0.3) {
+        do destino = { x: -2.6 + Math.random() * 5, z: 1 + Math.random() * 3.2 };
+        while (Math.hypot(destino.x - pos.x, destino.z - pos.z) < 1.5);
       }
-      patas.forEach((p, i) => { p.rotation.x = andando ? Math.sin(t * 20 + (i % 3 ? 0 : Math.PI)) * 0.8 : 0; });
-      g.position.y = andando ? Math.abs(Math.sin(t * 20)) * 0.05 : -0.1;
-      cabeca.position.y = andando ? 0.62 : 0.42;
+      const dx = destino.x - pos.x, dz = destino.z - pos.z, dist = Math.hypot(dx, dz);
+      const andando = dist > 0.03;
+      let rumo = 0; // na cama, dorme virado para a câmera
+      if (andando) {
+        const passo = Math.min(dist, dt * (solto ? 4.6 : 2.4));
+        pos.x += (dx / dist) * passo;
+        pos.z += (dz / dist) * passo;
+        rumo = Math.atan2(dx, dz);
+        // Desvia do jogador em vez de passar por dentro dele.
+        const jx = pos.x - jogador.x, jz = pos.z - jogador.z, jd = Math.hypot(jx, jz);
+        if (solto && jd < 0.6 && jd > 0.001) {
+          pos.x = jogador.x + (jx / jd) * 0.6 + (jz / jd) * passo;
+          pos.z = jogador.z + (jz / jd) * 0.6 - (jx / jd) * passo;
+        }
+      }
+      const giro = rumo - g.rotation.y;
+      g.rotation.y += Math.atan2(Math.sin(giro), Math.cos(giro)) * Math.min(1, dt * 10);
+      deitado += ((andando ? 0 : 1) - deitado) * Math.min(1, dt * 8);
+      fase += dt * (solto ? 20 : 12);
+      const pe = 1 - deitado;
+      g.position.set(pos.x, pe * (0.05 + Math.sin(fase) * 0.05) - deitado * 0.05, pos.z);
+      patas.forEach((p, n) => {
+        const correndo = Math.sin(fase + (n % 3 ? 0 : Math.PI)) * 0.8;
+        p.rotation.x = correndo * pe + (n < 2 ? -1.4 : 1.4) * deitado;
+      });
+      tronco.scale.x = tronco.scale.z = 1 + Math.sin(t * 2) * 0.04 * deitado; // respira
+      cabeca.position.y = 0.62 - deitado * 0.22;
       cabeca.rotation.x = latindo > 0 ? -0.5 : 0;
-      rabo.rotation.z = Math.sin(t * 16) * (solto ? 0.7 : 0.08);
+      rabo.rotation.z = Math.sin(t * 16) * 0.7 * pe;
     },
   };
 }

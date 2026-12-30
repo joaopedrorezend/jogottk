@@ -16,7 +16,8 @@ try {
   document.querySelector('#jogar').hidden = true;
   throw e;
 }
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+let nitidez = Math.min(devicePixelRatio, 1.5);
+renderer.setPixelRatio(nitidez);
 renderer.shadowMap.enabled = true;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.15;
@@ -259,11 +260,28 @@ function alvoPerto() {
 
 const projecao = new THREE.Vector3();
 let anterior = performance.now();
+// PC sem folga: diminui a nitidez aos poucos, em vez de deixar o jogo travar.
+let inicioMedida = 0, quadrosMedidos = 0;
+function ajustarNitidez(agora) {
+  quadrosMedidos++;
+  const passou = agora - inicioMedida;
+  if (passou < 1000) return;
+  // Mais de 3 s sem quadro é aba escondida, não lentidão.
+  if (inicioMedida && passou < 3000 && quadrosMedidos / passou * 1000 < 50 && nitidez > 0.6) {
+    nitidez = Math.max(0.6, nitidez * 0.85);
+    renderer.setPixelRatio(nitidez);
+    ajustarTela();
+  }
+  inicioMedida = agora;
+  quadrosMedidos = 0;
+}
+
 let velocidade = 1;
 let agindo = false;
 function quadro(agora) {
   const dt = Math.min(0.05, (agora - anterior) / 1000), t = agora / 1000;
   anterior = agora;
+  ajustarNitidez(agora);
   for (let i = 0; i < velocidade; i++) simular(dt, t);
   desenhar(dt, t);
   requestAnimationFrame(quadro);
@@ -301,7 +319,7 @@ function simular(dt, t) {
 function desenhar(dt, t) {
   jogador.animar(dt, movimento, agindo);
   bebe.animar(t, n?.barulho ?? 0, n?.motivo === 'bebe' || n?.estado === 'acordando');
-  cachorro.animar(dt, t, Boolean(n && !n.acabou && n.cachorro > 0));
+  cachorro.animar(dt, t, Boolean(n && !n.acabou && n.cachorro > 0), jogador.grupo.position);
 
   const ativos = n && !n.acabou ? n.locaisAtivos() : [];
   marcas.forEach((m, i) => {
@@ -353,7 +371,8 @@ window.jogo = {
   estado: () => ({
     fase: n?.estado ?? 'inicio', noite: n?.noite, tempo: n?.tempo, barulho: n?.barulho, feitas: n?.feitas,
     motivo: n?.motivo, x: jogador.grupo.position.x, z: jogador.grupo.position.z,
-    brinquedos: brinquedos.length,
+    brinquedos: brinquedos.length, nitidez,
+    cachorro: { x: cachorro.grupo.position.x, y: cachorro.grupo.position.y, z: cachorro.grupo.position.z, giro: cachorro.grupo.rotation.y },
     chamadas: renderer.info.render.calls, triangulos: renderer.info.render.triangles,
     locais: n ? n.locaisAtivos().map(({ tarefa, local }) => ({ id: tarefa.id, x: local.x, z: local.z })) : [],
   }),
