@@ -143,7 +143,8 @@ function presente(id, usuario, quantidade = 1) {
 
 const NOMES = ['@maria', '@juninho', '@bia.gamer', '@carlos_10', '@vovo.neide', '@duda', '@leozin', '@tia.rosa'];
 const nomeAleatorio = () => NOMES[Math.floor(Math.random() * NOMES.length)];
-const PESOS = ['rosa', 'rosa', 'rosa', 'rosa', 'rosa', 'coracao', 'coracao', 'coracao', 'coracao', 'rosquinha', 'rosquinha', 'bone', 'galaxia'];
+// Chat simulado: presente barato chega muito, caro chega pouco (como numa live de verdade).
+const PESOS = [...Array(8).fill('rosa'), ...Array(6).fill('coracao'), ...Array(3).fill('rosquinha'), 'bone', 'bone', 'galaxia'];
 function alternarAutomatico() {
   automatico = !automatico;
   proximoAuto = 1;

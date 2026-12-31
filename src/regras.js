@@ -81,7 +81,7 @@ export class Noite {
     } else {
       this.baixar((movimento === 'parado' ? A.quedaParado : A.quedaAndando) * dt);
     }
-    if (this.ninar > 0) this.baixar(4 * dt);
+    if (this.ninar > 0) this.baixar(A.ninarQueda * dt);
   }
 
   trabalhar({ tarefa, local }, dt) {
@@ -150,7 +150,7 @@ export class Noite {
     this.aoEvento('presente', { dados, usuario });
 
     if (dados.id === 'rosquinha') {
-      this.cachorro = 8;
+      this.cachorro = A.cachorroSegundos;
       this.proximoLatido = 2;
       this.donoCachorro = usuario;
     }
@@ -158,7 +158,7 @@ export class Noite {
     if (dados.lado === 'atrapalha') {
       this.somar(dados.barulho * (this.ninar > 0 ? 0.5 : 1), usuario);
     } else {
-      if (dados.id === 'bone') this.ninar = 10;
+      if (dados.id === 'bone') this.ninar = A.ninarSegundos;
       this.baixar(dados.alivio, usuario);
     }
   }
@@ -172,7 +172,7 @@ export class Noite {
       if (this.proximoLatido <= 0 && this.cachorro > 0) {
         this.proximoLatido = 2;
         this.aoEvento('latido', {});
-        this.somar(4 * (this.ninar > 0 ? 0.5 : 1), this.donoCachorro);
+        this.somar(A.latido * (this.ninar > 0 ? 0.5 : 1), this.donoCachorro);
       }
     }
   }
